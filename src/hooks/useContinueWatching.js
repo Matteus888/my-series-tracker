@@ -8,6 +8,7 @@ export function useContinueWatching() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [pendingIds, setPendingIds] = useState(() => new Set());
 
   const { trackedSeries, incrementWatched, watchedCount, updateSeries } = useTrackedSeries();
   const { showToast } = useToast();
@@ -53,6 +54,8 @@ export function useContinueWatching() {
 
   const checkEpisode = useCallback(
     async (seriesId, episodeId) => {
+      if (pendingIds.has(seriesId)) return; // évite le double clic
+
       const previous = items;
       const target = items.find((item) => item.seriesId === seriesId);
       const seriesTitle = target?.title;
@@ -64,7 +67,10 @@ export function useContinueWatching() {
         nextEpisode?.seasonEpisodeCount != null && nextEpisode.episodeNumber === nextEpisode.seasonEpisodeCount;
       const seasonNumber = nextEpisode?.seasonNumber;
 
-      let willComplete = false;
+      // Avant : calculé dans le updater optimiste. Maintenant : déduit directement de l'item
+      const willComplete = target ? target.watchedCount + 1 >= target.totalCount : false;
+
+      setPendingIds((prev) => new Set(prev).add(seriesId));
 
       setItems((current) =>
         current
@@ -114,9 +120,15 @@ export function useContinueWatching() {
         setItems(previous);
         setError(err.message);
         showToast("Could not mark episode as watched", "error");
+      } finally {
+        setPendingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(seriesId);
+          return next;
+        });
       }
     },
-    [items, incrementWatched, applyPreservedOrder, showToast],
+    [items, pendingIds, incrementWatched, applyPreservedOrder, showToast],
   );
 
   const dropSeries = useCallback(
@@ -139,5 +151,5 @@ export function useContinueWatching() {
     [items, updateSeries],
   );
 
-  return { items, loading, error, checkEpisode, dropSeries };
+  return { items, loading, error, checkEpisode, dropSeries, pendingIds };
 }

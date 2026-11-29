@@ -8,7 +8,7 @@ import { useRef } from "react";
 import { mdiCheck, mdiDotsVertical, mdiCloseCircleOutline, mdiCancel } from "@mdi/js";
 import { usePopover } from "@/hooks/usePopover";
 
-export default function ContinueWatchingCard({ item, onCheck, onDrop }) {
+export default function ContinueWatchingCard({ item, onCheck, isPending = false, onDrop }) {
   const { seriesId, tmdbId, title, posterPath, watchedCount, totalCount, remainingCount, nextEpisode } = item;
   const menuRef = useRef(null);
   const menuPopover = usePopover(menuRef);
@@ -37,7 +37,7 @@ export default function ContinueWatchingCard({ item, onCheck, onDrop }) {
   return (
     <div className={`tooltip-wrapper ${styles.container}`}>
       <div className="tooltip">{title}</div>
-      <div className={`card ${styles.card}`}>
+      <div className={`card ${styles.card} ${isPending ? styles.pending : ""}`}>
         {/* Poster */}
         <div className={styles.imageContainer}>
           {/* Menu popover */}
@@ -91,14 +91,14 @@ export default function ContinueWatchingCard({ item, onCheck, onDrop }) {
             className={`btn check ${styles.checkButton}`}
             onClick={() => onCheck(seriesId, nextEpisode._id)}
             title={`Mark ${episodeLabel ?? "next episode"} as watched`}
-            disabled={!nextEpisode}
+            disabled={!nextEpisode || isPending}
           >
             <Icon path={mdiCheck} size={0.9} />
           </button>
 
           {/* Infos épisode suivant */}
           <div className={styles.episodeInfo}>
-            {episodeLabel ? (
+            {episodeLabel && !isPending ? (
               <div className={styles.content}>
                 <span className={styles.title}>{nextEpisode.title}</span>
                 <span className={styles.epCode}>{episodeLabel}</span>
