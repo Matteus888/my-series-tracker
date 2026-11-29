@@ -56,7 +56,6 @@ export function useContinueWatching() {
     async (seriesId, episodeId) => {
       if (pendingIds.has(seriesId)) return; // évite le double clic
 
-      const previous = items;
       const target = items.find((item) => item.seriesId === seriesId);
       const seriesTitle = target?.title;
       const isSeriesEnded = target?.isSeriesEnded ?? false;
@@ -67,31 +66,9 @@ export function useContinueWatching() {
         nextEpisode?.seasonEpisodeCount != null && nextEpisode.episodeNumber === nextEpisode.seasonEpisodeCount;
       const seasonNumber = nextEpisode?.seasonNumber;
 
-      // Avant : calculé dans le updater optimiste. Maintenant : déduit directement de l'item
       const willComplete = target ? target.watchedCount + 1 >= target.totalCount : false;
 
       setPendingIds((prev) => new Set(prev).add(seriesId));
-
-      setItems((current) =>
-        current
-          .map((item) => {
-            if (item.seriesId !== seriesId) return item;
-
-            const newWatchedCount = item.watchedCount + 1;
-
-            if (newWatchedCount >= item.totalCount) {
-              willComplete = true;
-              return null;
-            }
-
-            return {
-              ...item,
-              watchedCount: newWatchedCount,
-              nextEpisode: null,
-            };
-          })
-          .filter(Boolean),
-      );
 
       try {
         const response = await fetch(`/api/episodes/${episodeId}/watched`, {
@@ -117,8 +94,6 @@ export function useContinueWatching() {
           }
         }
       } catch (err) {
-        setItems(previous);
-        setError(err.message);
         showToast("Could not mark episode as watched", "error");
       } finally {
         setPendingIds((prev) => {
@@ -132,23 +107,25 @@ export function useContinueWatching() {
   );
 
   const dropSeries = useCallback(
-    (seriesId) => {
+    async (seriesId) => {
+      if (pendingIds.has(seriesId)) return;
       const target = items.find((item) => item.seriesId === seriesId);
       if (!target) return;
 
-      const previous = items;
-      // Optimistic UI : la série disparaît immédiatement
-      setItems((current) => current.filter((item) => item.seriesId !== seriesId));
+      setPendingIds((prev) => new Set(prev).add(seriesId));
 
       try {
-        // updateSeries gère le toast "Marked as dropped" et le refetch
-        updateSeries(target.tmdbId, { status: "dropped" });
-      } catch (err) {
-        setItems(previous);
-        setError(err.message);
+        const ok = await updateSeries(target.tmdbId, { status: "dropped" });
+        if (ok) setItems((current) => current.filter((item) => item.seriesId !== seriesId));
+      } finally {
+        setPendingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(seriesId);
+          return next;
+        });
       }
     },
-    [items, updateSeries],
+    [items, pendingIds, updateSeries],
   );
 
   return { items, loading, error, checkEpisode, dropSeries, pendingIds };
