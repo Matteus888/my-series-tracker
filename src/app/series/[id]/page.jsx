@@ -164,7 +164,7 @@ export default async function SeriesPage({ params }) {
       <div className={styles.hero}>
         {serie.backdrop_path && (
           <Image
-            src={`https://image.tmdb.org/t/p/original${serie.backdrop_path}`}
+            src={`https://image.tmdb.org/t/p/w1280${serie.backdrop_path}`}
             alt={serie.name}
             fill
             priority
